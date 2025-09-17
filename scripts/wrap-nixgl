@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Generate nixGL-wrapped launcher scripts for GPU-accelerated apps.
+# This assumes nixGL packages are available via nix profile / flake inputs.
+# Strategy:
+#  1. Detect GPU vendor (simple lspci heuristic)
+#  2. Select appropriate nixGL command
+#  3. Create wrapper scripts under ~/.local/bin (ensuring it is in PATH)
+#  4. Skip if already exists & fingerprint matches
+# TODO: integrate with Home Manager module for declarative model.
+
+TARGET_DIR="$HOME/.local/bin"
+mkdir -p "$TARGET_DIR"
+
+fingerprint_file="$TARGET_DIR/.nixgl-fp"
+
+vendor="unknown"
+if command -v lspci >/dev/null 2>&1; then
+  if lspci | grep -qi nvidia; then
+    vendor="nvidia"
+  elif lspci | grep -qi amd; then
+    vendor="amd"
+  elif lspci | grep -qi intel; then
+    vendor="intel"
+  fi
+fi
+
+echo "[wrap-nixgl] Detected GPU vendor: $vendor"
+
+case "$vendor" in
+  nvidia) nixgl_cmd="nixGLNvidia" ;;
+  amd)    nixgl_cmd="nixGLRadeon" ;;
+  intel)  nixgl_cmd="nixGLIntel" ;;
+  *)
+    echo "[wrap-nixgl] Unknown GPU vendor; defaulting to generic nixGL." >&2
+    nixgl_cmd="nixGL"
+    ;;
+esac
+
+# Some common GUI apps to wrap (will be extended based on Omarchy list)
+APPS=(
+  hyprland
+  waybar
+  foot
+  alacritty
+  kitty
+  walker
+  wofi
+  fuzzel
+  chromium
+  firefox
+  mpv
+  imv
+  obs
+  code
+  slack
+  steam
+)
+
+# Resolve nixGL binary path (let shell PATH search handle it)
+if ! command -v "$nixgl_cmd" >/dev/null 2>&1; then
+  echo "[wrap-nixgl] nixGL command $nixgl_cmd not found in PATH. Install nixGL first (e.g., nix profile install github:guibou/nixGL)." >&2
+  exit 1
+fi
+
+fp_content="vendor=$vendor cmd=$nixgl_cmd"
+
+update_wrappers() {
+  for app in "${APPS[@]}"; do
+    wrapper="$TARGET_DIR/$app"
+    extra_flags=""
+    case "$app" in
+      chromium)
+        extra_flags="--enable-features=UseOzonePlatform --ozone-platform=wayland" ;;
+      code)
+        extra_flags="--enable-features=WaylandWindowDecorations --ozone-platform=wayland" ;;
+      slack)
+        extra_flags="--enable-features=UseOzonePlatform --ozone-platform=wayland" ;;
+      element-desktop)
+        extra_flags="--enable-features=UseOzonePlatform --ozone-platform=wayland" ;;
+    esac
+    cat >"$wrapper" <<EOF
+#!/usr/bin/env bash
+exec $nixgl_cmd $(command -v $app) $extra_flags "$@"
+EOF
+    chmod +x "$wrapper"
+    echo "[wrap-nixgl] Created wrapper: $wrapper"
+  done
+  echo "$fp_content" > "$fingerprint_file"
+}
+
+if [[ -f "$fingerprint_file" ]] && grep -q "$fp_content" "$fingerprint_file"; then
+  echo "[wrap-nixgl] Wrappers already up to date."
+else
+  update_wrappers
+fi
+

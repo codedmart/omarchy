@@ -8,3 +8,17 @@ Read more at [omarchy.org](https://omarchy.org).
 
 Omarchy is released under the [MIT License](https://opensource.org/licenses/MIT).
 
+---
+
+## Omnixy Migration (Strict Parity Notice)
+
+This repository now serves as the upstream source for a **strict migration effort** to re-express Omarchy on non-Arch bases using **Nix + Home Manager** (project codename: Omnixy). During this phase:
+
+- Only existing Omarchy functionality, scripts, themes, and application entries are being migrated.
+- No net-new tools, editors, or unrelated feature categories will be introduced until full parity is achieved.
+- Proprietary or unavailable packages (e.g. Typora) are recorded as gaps rather than replaced preemptively.
+
+See `omnixy-migration.md` and `MIGRATION_STATUS.md` for current progress and outstanding gaps.
+
+If you encounter additions that don't appear in original Omarchy, they should either be removed or justified as strictly required scaffolding for faithful migration.
+

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (Omnixy)
+Comment=Hyprland Wayland Compositor (Omnixy configured)
+Exec=hyprland
+Type=Application
+DesktopNames=Hyprland
